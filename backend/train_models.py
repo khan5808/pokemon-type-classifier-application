@@ -4,6 +4,7 @@ import re
 from itertools import permutations
 
 import joblib
+import kagglehub
 import numpy as np
 import pandas as pd
 from imblearn.combine import SMOTETomek
@@ -12,7 +13,8 @@ from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.model_selection import StratifiedGroupKFold
 
 
-CSV_PATH = r"C:\Users\khan5\.cache\kagglehub\datasets\shreyashautomation\pokemon-stats-dataset\versions\1\pokemon_complete_stats.csv"
+KAGGLE_DATASET = "shreyashautomation/pokemon-stats-dataset"
+CSV_FILENAME = "pokemon_complete_stats.csv"
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
 TYPES = [
     "Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting",
@@ -24,7 +26,13 @@ PAIRS = list(permutations(STATS, 2))
 
 
 def load_training_data():
-    raw = pd.read_csv(CSV_PATH)
+    dataset_dir = kagglehub.dataset_download(KAGGLE_DATASET)
+    csv_path = os.path.join(dataset_dir, CSV_FILENAME)
+    if not os.path.isfile(csv_path):
+        raise FileNotFoundError(
+            f"Could not find {CSV_FILENAME!r} in the downloaded Kaggle dataset at {dataset_dir!r}."
+        )
+    raw = pd.read_csv(csv_path)
     raw.columns = [re.sub(r"[^a-z0-9]+", "_", str(c).strip().lower()).strip("_") for c in raw.columns]
     column_map = {
         "name": "name",
