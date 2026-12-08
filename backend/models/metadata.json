@@ -1,0 +1,75 @@
+{
+  "types": [
+    "Normal",
+    "Fire",
+    "Water",
+    "Electric",
+    "Grass",
+    "Ice",
+    "Fighting",
+    "Poison",
+    "Ground",
+    "Flying",
+    "Psychic",
+    "Bug",
+    "Rock",
+    "Ghost",
+    "Dragon",
+    "Dark",
+    "Steel",
+    "Fairy"
+  ],
+  "stats": [
+    "hp",
+    "attack",
+    "defense",
+    "sp_attack",
+    "sp_defense",
+    "speed"
+  ],
+  "means": {
+    "hp": 71.70648148148148,
+    "attack": 83.15185185185184,
+    "defense": 76.9574074074074,
+    "sp_attack": 75.26018518518518,
+    "sp_defense": 74.19259259259259,
+    "speed": 72.24444444444444
+  },
+  "stds": {
+    "hp": 27.00538277327575,
+    "attack": 33.02775342905788,
+    "defense": 31.62084463610493,
+    "sp_attack": 33.58899025919614,
+    "sp_defense": 27.586764485164714,
+    "speed": 31.06277197014355
+  },
+  "color_levels": [
+    "Black",
+    "Blue",
+    "Brown",
+    "Gray",
+    "Green",
+    "Pink",
+    "Purple",
+    "Red",
+    "White",
+    "Yellow"
+  ],
+  "shape_levels": [
+    "Armor",
+    "Arms",
+    "Ball",
+    "Blob",
+    "Bug-Wings",
+    "Fish",
+    "Heads",
+    "Humanoid",
+    "Legs",
+    "Quadruped",
+    "Squiggle",
+    "Tentacles",
+    "Upright",
+    "Wings"
+  ],
+  "training_rows": 1080
+}

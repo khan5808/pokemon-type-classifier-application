@@ -341,24 +341,28 @@ function TeamDefense({ team }: { team: Pokemon[] }) {
 
 type TypeProbability = { type: string; probability: number };
 
-// Preview only: replace these estimates with the backend's per-type probabilities.
-function estimateTypeProbabilities(input: number[], shape: PokemonShape, color: PokemonColor): TypeProbability[] {
-  const scores = Object.fromEntries(Object.keys(typeClass).map((type) => [type, 0.01]));
-  pokemon.filter(({ id, dex }) => id === dex).forEach((sample) => {
-    const distance = sample.stats.reduce(
-      (sum, value, index) => sum + ((value - input[index]) / 60) ** 2,
-      0,
-    );
-    const traitWeight = (sample.shape === shape ? 1.35 : 0.8) * (sample.color === color ? 1.25 : 0.85);
-    const weight = (Math.exp(-distance) * traitWeight) / sample.types.length;
-    sample.types.forEach((type) => {
-      scores[type] += weight;
-    });
+async function predictWithExtraTrees(
+  input: number[],
+  shape: PokemonShape,
+  color: PokemonColor,
+): Promise<{
+  types: string[];
+  confidence: number;
+  hasType2: boolean;
+  presenceConfidence: number;
+  primaryProbabilities: TypeProbability[];
+  secondaryProbabilities: TypeProbability[];
+}> {
+  const response = await fetch("/api/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stats: input, shape, color }),
   });
-  const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  return Object.entries(scores)
-    .map(([type, score]) => ({ type, probability: (score / total) * 100 }))
-    .sort((a, b) => b.probability - a.probability || a.type.localeCompare(b.type));
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || "The model could not process this input.");
+  }
+  return response.json();
 }
 
 function ProbabilityRanking({ probabilities }: { probabilities: TypeProbability[] }) {
@@ -369,11 +373,11 @@ function ProbabilityRanking({ probabilities }: { probabilities: TypeProbability[
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-bold text-white">Type probabilities</h3>
         <span className="rounded-full bg-white/15 px-2 py-1 text-xs font-semibold text-white">
-          Demo estimates
+          Extra Trees
         </span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-slate-200">
-        Ranked highest to lowest. These estimates compare features against the Pokédex, not the ML model.
+        Ranked by probability from the trained Extra Trees models.
       </p>
       <ol className="mt-4 space-y-3">
         {visible.map(({ type, probability }, index) => (
@@ -418,7 +422,10 @@ export default function App() {
     confidence: number;
     label: string;
     probabilities: TypeProbability[];
+    hasType2: boolean;
+    presenceConfidence: number;
   } | null>(null);
+  const [predictionError, setPredictionError] = useState("");
   const [predicting, setPredicting] = useState(false);
   const [team, setTeam] = useState([6, 25, 3, 9, 94, 0]);
 
@@ -431,27 +438,28 @@ export default function App() {
   const teamSlots = team.map((id) => pokemonById.get(id));
   const selectedTeam = teamSlots.filter((member): member is Pokemon => member !== undefined);
 
-  const predict = () => {
+  const predict = async () => {
     setPredicting(true);
     setResult(null);
-    window.setTimeout(() => {
+    setPredictionError("");
+    try {
       const input = mode === "pokemon" ? selected.stats : stats.map((stat) => values[stat.key]);
       const inputShape = mode === "pokemon" ? selected.shape : shape;
       const inputColor = mode === "pokemon" ? selected.color : color;
-      const probabilities = estimateTypeProbabilities(input, inputShape, inputColor);
-      const top = probabilities[0];
-      const types = probabilities
-        .slice(0, 2)
-        .filter((entry) => entry.probability >= top.probability * 0.7)
-        .map((entry) => entry.type);
+      const prediction = await predictWithExtraTrees(input, inputShape, inputColor);
       setResult({
-        types,
-        confidence: top.probability,
+        types: prediction.types,
+        confidence: prediction.confidence,
+        hasType2: prediction.hasType2,
+        presenceConfidence: prediction.presenceConfidence,
         label: mode === "pokemon" ? selected.name : "Custom Pokémon",
-        probabilities,
+        probabilities: prediction.primaryProbabilities,
       });
+    } catch (error) {
+      setPredictionError(error instanceof Error ? error.message : "The model could not complete the prediction.");
+    } finally {
       setPredicting(false);
-    }, 650);
+    }
   };
 
   const setAppMode = (nextMode: "custom" | "pokemon" | "team") => {
@@ -764,7 +772,7 @@ export default function App() {
                     {!predicting && <Icon name="arrow" />}
                   </button>
                   <p className="helper">
-                    <Icon name="info" size={14} /> Local preview only. ML backend is not connected.
+                    <Icon name="info" size={14} /> Uses trained Extra Trees models from the local Python backend.
                   </p>
                 </>
               )}
@@ -799,9 +807,12 @@ export default function App() {
                       <TypePill type={type} key={type} />
                     ))}
                   </div>
+                  <p className="mt-3 text-sm text-indigo-100">
+                    Type 2 model: {result.hasType2 ? "present" : "not present"} · {result.presenceConfidence.toFixed(1)}% confidence
+                  </p>
                   <div className="confidence">
                     <div>
-                      <span>Top type · demo probability</span>
+                      <span>Top type · Extra Trees probability</span>
                       <strong>{result.confidence.toFixed(1)}%</strong>
                     </div>
                     <div className="confidence-track">
@@ -809,6 +820,12 @@ export default function App() {
                     </div>
                   </div>
                   <ProbabilityRanking probabilities={result.probabilities} />
+                </div>
+              ) : predictionError ? (
+                <div className="empty-result">
+                  <div className="orbit"><div className="orb-core"><Icon name="info" /></div></div>
+                  <h2>Prediction unavailable</h2>
+                  <p>{predictionError}</p>
                 </div>
               ) : (
                 <div className="empty-result">
